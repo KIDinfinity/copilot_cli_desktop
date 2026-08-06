@@ -1,0 +1,39 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/226838/Documents"],
+      "description": "文件系统访问，用于读写项目文件",
+      "trigger": {
+        "type": "auto",
+        "description": "当涉及文件操作时自动调用"
+      }
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+      },
+      "description": "GitHub API 访问",
+      "trigger": {
+        "type": "auto",
+        "description": "当提到 GitHub 相关操作时自动调用"
+      }
+    },
+    "sqlite": {
+      "command": "uvx",
+      "args": ["mcp-server-sqlite", "--db-path", "/path/to/data.db"],
+      "description": "SQLite 数据库查询",
+      "trigger": {
+        "type": "manual",
+        "description": "仅在用户明确要求查询数据库时调用"
+      }
+    }
+  },
+
+  "globalSettings": {
+    "autoApprove": false,
+    "timeout": 30000
+  }
+}

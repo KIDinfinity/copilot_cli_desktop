@@ -1,0 +1,44 @@
+{
+  "name": "github-search-skill",
+  "version": "1.0.0",
+  "description": "使用 GitHub API 搜索代码、Issues 和 PR",
+  "author": "your-name",
+  
+  "trigger": {
+    "type": "intent",
+    "patterns": [
+      "搜索代码",
+      "查找 PR",
+      "issue 状态",
+      "github 搜索"
+    ],
+    "keywords": ["search", "github", "pr", "issue", "code"]
+  },
+
+  "capabilities": {
+    "tools": [
+      {
+        "name": "search_code",
+        "description": "在 GitHub 上搜索代码",
+        "parameters": {
+          "query": { "type": "string", "required": true },
+          "language": { "type": "string", "required": false }
+        }
+      },
+      {
+        "name": "get_issue",
+        "description": "获取 Issue 详情",
+        "parameters": {
+          "owner": { "type": "string", "required": true },
+          "repo": { "type": "string", "required": true },
+          "number": { "type": "number", "required": true }
+        }
+      }
+    ]
+  },
+
+  "execution": {
+    "mode": "auto",
+    "description": "当用户提到 GitHub 搜索相关需求时自动调用"
+  }
+}

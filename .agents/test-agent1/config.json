@@ -1,0 +1,6 @@
+{
+  "name": "test-agent1",
+  "description": "前端代码审查专家",
+  "model": "gpt-4o",
+  "tools": ["search", "file_read", "file_write"]
+}
