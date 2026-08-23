@@ -22,5 +22,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onPtyData: (callback) => ipcRenderer.on('pty-data', (_, data) => callback(data)),
   onPtyExit: (callback) => ipcRenderer.on('pty-exit', (_, code) => callback(code)),
 
+  writeClipboard: (text) => ipcRenderer.invoke('clipboard-copy', text),
+  openDevTools: () => ipcRenderer.invoke('open-devtools'),
+
   removeAllListeners: (channel) => ipcRenderer.removeAllListeners(channel),
 });

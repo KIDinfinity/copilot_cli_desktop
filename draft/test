@@ -1,0 +1,24 @@
+已知 产品配置返回/Users/226838/Documents/company/copilot_cli_desktop/draft/test_product.json，当前case数据/Users/226838/Document 19:29   ┃
+    s/company/copilot_cli_desktop/draft/case.json,现在问/Users/226838/Documents/company/Venus-UI/packages/Process/NewBusiness/Manual         ┃
+    Underwriting/Pages/Decision/SectionFields/UWDecision-Table/Fields/Sumassured.tsx这个field，在/Users/226838/Documents/company/Ven         ┃
+    us-UI/packages/Process/NewBusiness/ManualUnderwriting/Pages/Decision/components/Benefit/Edit/index.tsx中的第三条不可编辑为什么，         ┃
+    输出到/Users/226838/Documents/company/Venus-UI/packages/Process/NewBusiness/ManualUnderwriting/Pages/Decision/components/Benefit         ┃
+    /Edit/components/EditItem下面    
+
+    1.获取产品dicts
+    （1）isMain是Y直接拿api/nb/cfg/getProductInfoByContractType接口返回的basicPlanProductFeatureList
+    （2）isMain时N拿otherPlanProductFeatureList合并 api/nb/cfg/getProductInfoByContractType里面的relatedRider数据
+
+
+saEdit
+ULL1 null
+HR13 null
+AD09 null
+AW01 N
+TR09 N
+
+
+帮我按照/Users/226838/Documents/company/project_agent/common_prompt.md跑一下/Users/226838/Documents/compan 16:29  
+    y/project_agent/oppc_agent这里的内容，（opus_agent已经有做过一次了，可以模仿一下），注意repo仓库参考/Users        
+    /226838/Documents/company/project_agent/oppc_repo.csv，还有要参考/Users/226838/Documents/company/project_a        
+    gent/multiple-repos-document.agent.md来记录每个仓库的相关document      

@@ -1,0 +1,30 @@
+﻿ProjectName;ProjectPath;RemoteUrl;CurrentBranch
+auto-rule;D:\ideaProjects-venus\auto-rule;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/auto-rule.git;sit
+claim-rule;D:\ideaProjects-venus\claim-rule;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/claim-rule.git;sit
+oppc-ui;D:\ideaProjects-venus\oppc-ui;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/oppc-ui;sit
+opus-frame;D:\ideaProjects-venus\opus-frame;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/opus-frame.git;sit
+owb-id-generator;D:\ideaProjects-venus\owb-id-generator;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/owb-id-generator.git;sit
+owb-nb;D:\ideaProjects-venus\owb-nb;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/owb-nb.git;sit
+owb-registration;D:\ideaProjects-venus\owb-registration;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/owb-registration.git;sit
+owb-report-center;D:\ideaProjects-venus\owb-report-center;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/owb-report-center.git;sit
+venus-api-gateway;D:\ideaProjects-venus\venus-api-gateway;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-api-gateway.git;sit
+venus-bpm;D:\ideaProjects-venus\venus-bpm;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-bpm.git;sit
+venus-case-mgnt;D:\ideaProjects-venus\venus-case-mgnt;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-case-mgnt.git;sit
+venus-dc;D:\ideaProjects-venus\venus-dc;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-dc.git;sit
+venus-doc;D:\ideaProjects-venus\venus-doc;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-doc.git;sit
+venus-envoy;D:\ideaProjects-venus\venus-envoy;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-envoy.git;sit
+venus-integration;D:\ideaProjects-venus\venus-integration;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-integration.git;sit
+venus-job-center;D:\ideaProjects-venus\venus-job-center;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-job-center.git;sit
+venus-misc;D:\ideaProjects-venus\venus-misc;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-misc.git;sit
+venus-navigator;D:\ideaProjects-venus\venus-navigator;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-navigator.git;sit
+venus-product-center;D:\ideaProjects-venus\venus-product-center;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-product-center.git;sit
+venus-rbac2;D:\ideaProjects-venus\venus-rbac2;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-rbac2.git;sit
+venus-rule-engine;D:\ideaProjects-venus\venus-rule-engine;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-rule-engine.git;sit
+venus-service-discovery;D:\ideaProjects-venus\venus-service-discovery;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-service-discovery.git;sit
+venus-user-center;D:\ideaProjects-venus\venus-user-center;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/venus-user-center.git;sit
+xxl-job;D:\ideaProjects-venus\xxl-job;git@gitlab.fwdtech.cn:FWD/GuangZhou/Venus/xxl-job.git;sit
+
+
+我发现自定义Provider模式下，右边中间的终端 copilot输出页面，copilot的输出内容 无法选中，并且无法上下滚动
+and URLs
+入/会有一些提示

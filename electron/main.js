@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -71,6 +71,28 @@ function createWindow() {
   if (process.env.NODE_ENV === 'development') {
     mainWindow.webContents.openDevTools();
   }
+
+  // Setup basic app menu so Copy/Paste/SelectAll shortcuts work across platforms
+  const isMac = process.platform === 'darwin';
+  const template = [
+    ...(isMac ? [{ role: 'appMenu' }] : []),
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+      ],
+    },
+  ];
+  const menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
 }
 
 app.whenReady().then(createWindow);
@@ -102,6 +124,14 @@ ipcMain.handle('set-config-root', async () => {
     return { success: true, configRoot: dir };
   }
   return { success: false };
+});
+
+ipcMain.handle('open-devtools', () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.openDevTools();
+    return true;
+  }
+  return false;
 });
 
 // Model / Provider config IPC handlers
@@ -237,6 +267,11 @@ ipcMain.handle('resize-pty', (_, cols, rows) => {
     return true;
   }
   return false;
+});
+
+ipcMain.handle('clipboard-copy', (_, text) => {
+  clipboard.writeText(text || '');
+  return true;
 });
 
 function syncAgentsToCopilotDir() {

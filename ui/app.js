@@ -11,6 +11,73 @@ const GITHUB_COPILOT_MODELS = [
   { id: 'kimi-k2.7', name: 'Kimi K2.7' },
 ];
 
+// Built-in slash commands for the input box autocomplete dropdown.
+// These are merged with any dynamically-discovered commands cached from Copilot CLI.
+const BUILTIN_SLASH_COMMANDS = [
+  { name: '/help', description: '显示帮助信息' },
+  { name: '/clear', description: '清除终端内容' },
+  { name: '/model', description: '切换 AI 模型' },
+  { name: '/agent', description: '切换自定义 Agent' },
+  { name: '/exit', description: '退出 Copilot 会话' },
+  { name: '/settings', description: '打开设置' },
+  { name: '/permissions', description: '管理权限设置' },
+  { name: '/allow-all', description: '允许所有工具自动运行' },
+  { name: '/resume', description: '恢复最近的会话' },
+  { name: '/compact', description: '压缩会话历史' },
+  { name: '/context', description: '设置上下文窗口级别' },
+  { name: '/terminal-setup', description: '配置终端集成' },
+  { name: '/statusline', description: '切换状态栏显示' },
+  { name: '/theme', description: '切换主题' },
+  { name: '/version', description: '显示版本信息' },
+  { name: '/update', description: '检查更新' },
+  { name: '/diagnose', description: '诊断问题' },
+  { name: '/feedback', description: '提交反馈' },
+  { name: '/changelog', description: '查看更新日志' },
+  { name: '/instructions', description: '查看系统指令' },
+  { name: '/env', description: '查看环境变量' },
+  { name: '/restart', description: '重启 Copilot' },
+  { name: '/new', description: '开始新会话' },
+  { name: '/fork', description: '派生当前会话' },
+  { name: '/share', description: '分享会话' },
+  { name: '/copy', description: '复制内容' },
+  { name: '/search', description: '搜索代码' },
+  { name: '/research', description: '深度研究' },
+  { name: '/plan', description: '制定计划' },
+  { name: '/refine', description: '优化提示词' },
+  { name: '/ask', description: '询问问题' },
+  { name: '/diff', description: '查看代码差异' },
+  { name: '/pr', description: '创建 Pull Request' },
+  { name: '/review', description: '代码审查' },
+  { name: '/security-review', description: '安全审查' },
+  { name: '/lsp', description: '语言服务器协议' },
+  { name: '/ide', description: 'IDE 集成' },
+  { name: '/delegate', description: '委派任务' },
+  { name: '/fleet', description: '管理多个 Agent' },
+  { name: '/autopilot', description: '自动模式' },
+  { name: '/tasks', description: '查看任务列表' },
+  { name: '/memory', description: '管理记忆' },
+  { name: '/limits', description: '查看限额' },
+  { name: '/login', description: '登录' },
+  { name: '/logout', description: '登出' },
+  { name: '/voice', description: '语音输入' },
+  { name: '/user', description: '用户信息' },
+  { name: '/subagents', description: '子 Agent 列表' },
+  { name: '/cwd', description: '查看当前目录' },
+  { name: '/list-dirs', description: '列出允许的目录' },
+  { name: '/add-dir', description: '添加允许访问的目录' },
+  { name: '/reset-allowed-tools', description: '重置允许的工具' },
+  { name: '/mcp', description: 'MCP 服务器管理' },
+  { name: '/skills', description: '查看可用技能' },
+  { name: '/plugin', description: '插件管理' },
+  { name: '/init', description: '初始化 Agent 环境' },
+  { name: '/chronicle', description: '查看会话编年史' },
+  { name: '/rewind', description: '回滚到之前的状态' },
+  { name: '/remote', description: '远程会话' },
+  { name: '/experimental', description: '实验性功能' },
+  { name: '/app', description: '应用相关' },
+  { name: '/keep-alive', description: '保持会话活跃' },
+];
+
 function App() {
   const [directories, setDirectories] = useState([]);
   const [activeDir, setActiveDir] = useState(null);
@@ -25,12 +92,23 @@ function App() {
   const isDraggingRef = useRef(false);
   const startYRef = useRef(0);
   const startHeightRef = useRef(120);
+  const maxRowsRef = useRef(200);
 
   // Provider / Model state
   const [providerMode, setProviderMode] = useState('custom');
   const [customProvider, setCustomProvider] = useState({ baseUrl: '', apiKey: '', model: 'kimi-k2.6', type: 'openai' });
   const [copilotModel, setCopilotModel] = useState('auto');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  // Terminal max rows (fixed so content never shrinks; viewport scrolls instead)
+  const [maxTerminalRows, setMaxTerminalRows] = useState(200);
+
+  // Slash command autocomplete state
+  const [slashCommands, setSlashCommands] = useState(BUILTIN_SLASH_COMMANDS);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [dropdownFilter, setDropdownFilter] = useState('');
+  const dropdownRef = useRef(null);
 
   // Load directories, config root, custom agents, provider config
   useEffect(function() {
@@ -48,6 +126,39 @@ function App() {
       if (cfg.customProvider) setCustomProvider(cfg.customProvider);
       if (cfg.copilotModel) setCopilotModel(cfg.copilotModel);
     });
+
+    // Load maxTerminalRows from localStorage
+    try {
+      var cachedMaxRows = localStorage.getItem('copilot_max_terminal_rows');
+      if (cachedMaxRows) {
+        var parsed = parseInt(cachedMaxRows, 10);
+        if (!isNaN(parsed) && parsed >= 50 && parsed <= 1000) {
+          setMaxTerminalRows(parsed);
+          maxRowsRef.current = parsed;
+        }
+      }
+    } catch (e) {
+      // ignore localStorage errors
+    }
+
+    // Load cached slash commands from localStorage (merged with builtins)
+    try {
+      var cached = localStorage.getItem('copilot_slash_commands');
+      if (cached) {
+        var parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Merge: builtins as base, cached items override or append
+          var mergedMap = {};
+          BUILTIN_SLASH_COMMANDS.forEach(function(c) { mergedMap[c.name] = c; });
+          parsed.forEach(function(c) { if (c && c.name) mergedMap[c.name] = c; });
+          var merged = Object.values(mergedMap);
+          merged.sort(function(a, b) { return a.name.localeCompare(b.name); });
+          setSlashCommands(merged);
+        }
+      }
+    } catch (e) {
+      // ignore localStorage errors
+    }
   }, []);
 
   // Initialize xterm
@@ -81,15 +192,109 @@ function App() {
       fontSize: 13,
       cursorBlink: true,
       scrollback: 10000,
-      disableStdin: true,
+      disableStdin: false,
+      allowTransparency: true,
     });
 
     term.open(terminalContainerRef.current);
+    // Explicitly disable all mouse-tracking modes so the local selection and
+    // scroll behaviour are never hijacked by the hosted CLI.
+    term.write('\x1b[?1000;1001;1002;1003;1004;1005;1006;1015l');
     term.write('\r\n\x1b[38;5;240m选择一个项目目录开始对话...\x1b[0m\r\n');
     xtermRef.current = term;
 
+    // Enable copying on selection via Electron clipboard API (more reliable
+    // than navigator.clipboard inside Electron).
+    term.onSelectionChange(function() {
+      const selection = term.getSelection();
+      if (selection && selection.trim().length > 0) {
+        window.electronAPI.writeClipboard(selection);
+      }
+    });
+
+    // Context menu for copy / select all on the terminal canvas area.
+    const contextMenuEl = document.createElement('div');
+    contextMenuEl.className = 'terminal-context-menu';
+    contextMenuEl.style.display = 'none';
+    contextMenuEl.innerHTML =
+      '<div class="tcm-item" data-action="copy">复制</div>' +
+      '<div class="tcm-item" data-action="selectAll">全选</div>';
+    document.body.appendChild(contextMenuEl);
+
+    function showContextMenu(x, y) {
+      contextMenuEl.style.display = 'block';
+      const rect = contextMenuEl.getBoundingClientRect();
+      let left = x;
+      let top = y;
+      if (left + rect.width > window.innerWidth) left = window.innerWidth - rect.width - 8;
+      if (top + rect.height > window.innerHeight) top = window.innerHeight - rect.height - 8;
+      contextMenuEl.style.left = left + 'px';
+      contextMenuEl.style.top = top + 'px';
+    }
+
+    function hideContextMenu() {
+      contextMenuEl.style.display = 'none';
+    }
+
+    const onContextMenu = function(e) {
+      // Only show custom menu inside the terminal area.
+      if (!terminalContainerRef.current.contains(e.target)) return;
+      e.preventDefault();
+      showContextMenu(e.clientX, e.clientY);
+    };
+
+    const onMenuItemClick = function(e) {
+      const action = e.target.getAttribute('data-action');
+      if (action === 'copy') {
+        const selection = term.getSelection();
+        if (selection) window.electronAPI.writeClipboard(selection);
+      } else if (action === 'selectAll') {
+        term.selectAll();
+        const selection = term.getSelection();
+        if (selection) window.electronAPI.writeClipboard(selection);
+      }
+      hideContextMenu();
+    };
+
+    const onDocClick = function() {
+      hideContextMenu();
+    };
+
+    terminalContainerRef.current.addEventListener('contextmenu', onContextMenu);
+    contextMenuEl.addEventListener('click', onMenuItemClick);
+    document.addEventListener('click', onDocClick);
+
+    let pending = '';
+    const mouseModes = ['1000','1001','1002','1003','1004','1005','1006','1015'];
+
     const dataHandler = function(data) {
-      term.write(data);
+      let combined = pending + data;
+
+      // Strip mouse-mode ANSI sequences so the user can still select/scroll
+      // after copilot (or any underlying library) enables them.
+      // Handle multi-parameter sequences like \x1b[?1000;1002;1006h as well.
+      combined = combined.replace(/\x1b\[\?([\d;]*)([hl])/g, function(match, params, flag) {
+        var parts = params.split(';');
+        var filtered = parts.filter(function(p) { return !mouseModes.includes(p); });
+        if (filtered.length === parts.length) return match;
+        if (filtered.length === 0) return '';
+        return '\x1b[?' + filtered.join(';') + flag;
+      });
+
+      // Keep up to 16 trailing bytes if they start with ESC, in case an
+      // escape sequence was split across IPC chunks.
+      pending = '';
+      if (combined.length > 16) {
+        var lastEsc = combined.lastIndexOf('\x1b');
+        if (lastEsc !== -1 && lastEsc >= combined.length - 16) {
+          pending = combined.substring(lastEsc);
+          combined = combined.substring(0, lastEsc);
+        }
+      }
+
+      if (combined) {
+        term.write(combined);
+      }
       setIsReady(true);
     };
     window.electronAPI.onPtyData(dataHandler);
@@ -101,6 +306,8 @@ function App() {
     window.electronAPI.onPtyExit(exitHandler);
 
     // Handle resize
+    // Use a fixed maxTerminalRows so historical lines are never removed from the
+    // DOM. The xterm viewport scrolls when the container is smaller.
     const resizeObserver = new ResizeObserver(function(entries) {
       if (!xtermRef.current) return;
       const { width, height } = entries[0].contentRect;
@@ -108,10 +315,9 @@ function App() {
       // Reserve a small margin for scrollbar / rounding
       const scrollbar = 8;
       const cols = Math.floor((width - scrollbar) / cw);
-      const rows = Math.floor(height / ch);
-      if (cols > 20 && rows > 5) {
-        xtermRef.current.resize(cols, rows);
-        window.electronAPI.resizePty && window.electronAPI.resizePty(cols, rows);
+      if (cols > 20) {
+        xtermRef.current.resize(cols, maxRowsRef.current);
+        window.electronAPI.resizePty && window.electronAPI.resizePty(cols, maxRowsRef.current);
       }
     });
     resizeObserver.observe(terminalContainerRef.current);
@@ -120,6 +326,12 @@ function App() {
       resizeObserver.disconnect();
       window.electronAPI.removeAllListeners('pty-data');
       window.electronAPI.removeAllListeners('pty-exit');
+      if (terminalContainerRef.current) {
+        terminalContainerRef.current.removeEventListener('contextmenu', onContextMenu);
+      }
+      contextMenuEl.removeEventListener('click', onMenuItemClick);
+      document.removeEventListener('click', onDocClick);
+      if (contextMenuEl.parentNode) contextMenuEl.parentNode.removeChild(contextMenuEl);
       term.dispose();
       xtermRef.current = null;
     };
@@ -141,11 +353,29 @@ function App() {
         setIsReady(false);
         if (xtermRef.current) {
           xtermRef.current.clear();
+          xtermRef.current.write('\x1b[?1000;1001;1002;1003;1004;1005;1006;1015l');
           xtermRef.current.write('\r\n\x1b[38;5;240m选择一个项目目录开始对话...\x1b[0m\r\n');
         }
       }
     });
   };
+
+  // Sync maxTerminalRows changes to ref, localStorage, and xterm
+  useEffect(function() {
+    maxRowsRef.current = maxTerminalRows;
+    try {
+      localStorage.setItem('copilot_max_terminal_rows', String(maxTerminalRows));
+    } catch (e) { /* ignore */ }
+    if (xtermRef.current && terminalContainerRef.current) {
+      var rect = terminalContainerRef.current.getBoundingClientRect();
+      var _m = measureCellSize();
+      var _cols = Math.floor((rect.width - 8) / _m.cw);
+      if (_cols > 20) {
+        xtermRef.current.resize(_cols, maxTerminalRows);
+        window.electronAPI.resizePty && window.electronAPI.resizePty(_cols, maxTerminalRows);
+      }
+    }
+  }, [maxTerminalRows]);
 
   const handleSetConfigRoot = function() {
     window.electronAPI.setConfigRoot().then(function(result) {
@@ -161,6 +391,7 @@ function App() {
     setIsReady(false);
     if (xtermRef.current) {
       xtermRef.current.clear();
+      xtermRef.current.write('\x1b[?1000;1001;1002;1003;1004;1005;1006;1015l');
       xtermRef.current.write('\r\n\x1b[92m正在启动 Copilot (目录: ' + dir + ')...\x1b[0m\r\n\r\n');
     }
     window.electronAPI.switchDirectory(dir);
@@ -175,6 +406,7 @@ function App() {
         setIsReady(false);
         if (xtermRef.current) {
           xtermRef.current.clear();
+          xtermRef.current.write('\x1b[?1000;1001;1002;1003;1004;1005;1006;1015l');
           xtermRef.current.write('\r\n\x1b[92m切换Provider模式，正在重启 Copilot...\x1b[0m\r\n\r\n');
         }
         window.electronAPI.switchDirectory(activeDir);
@@ -203,6 +435,7 @@ function App() {
         setIsReady(false);
         if (xtermRef.current) {
           xtermRef.current.clear();
+          xtermRef.current.write('\x1b[?1000;1001;1002;1003;1004;1005;1006;1015l');
           xtermRef.current.write('\r\n\x1b[92m更新自定义Provider配置，正在重启 Copilot...\x1b[0m\r\n\r\n');
         }
         window.electronAPI.switchDirectory(activeDir);
@@ -219,6 +452,62 @@ function App() {
       inputRef.current && inputRef.current.focus();
     }, 50);
   };
+
+  // Slash command helpers
+  function getFilteredCommands() {
+    if (!dropdownFilter) return slashCommands;
+    var filter = dropdownFilter.toLowerCase();
+    return slashCommands.filter(function(cmd) {
+      return cmd.name.toLowerCase().includes(filter) ||
+             (cmd.description && cmd.description.toLowerCase().includes(filter));
+    });
+  }
+
+  function insertCommand(commandName) {
+    var el = inputRef.current;
+    if (!el) return;
+    var val = inputValue;
+    var pos = el.selectionStart || 0;
+    var before = val.slice(0, pos);
+    var after = val.slice(pos);
+    // Find the start of the current slash command in the text before cursor
+    var slashStart = before.lastIndexOf('/');
+    if (slashStart === -1) slashStart = before.length;
+    var newBefore = before.slice(0, slashStart) + commandName + ' ';
+    var newValue = newBefore + after;
+    setInputValue(newValue);
+    setShowDropdown(false);
+    setDropdownFilter('');
+    setSelectedIndex(0);
+    // Restore cursor after the inserted command + space
+    setTimeout(function() {
+      if (inputRef.current) {
+        var newPos = newBefore.length;
+        inputRef.current.setSelectionRange(newPos, newPos);
+        inputRef.current.focus();
+      }
+    }, 0);
+  }
+
+  function updateDropdown(val, cursorPos) {
+    var before = val.slice(0, cursorPos);
+    var lastSlash = before.lastIndexOf('/');
+    var lastNewline = before.lastIndexOf('\n');
+    // Only show dropdown if we're at the very beginning or after a newline,
+    // and there are no spaces between the slash and the cursor.
+    if (lastSlash !== -1 && lastSlash > lastNewline) {
+      var between = before.slice(lastSlash, cursorPos);
+      if (!between.includes(' ')) {
+        setDropdownFilter(between.slice(1)); // remove leading '/'
+        setShowDropdown(true);
+        setSelectedIndex(0);
+        return;
+      }
+    }
+    setShowDropdown(false);
+    setDropdownFilter('');
+    setSelectedIndex(0);
+  }
 
   // Global keydown listener to ensure Cmd/Ctrl+Enter works even when focus is not in textarea
   useEffect(function() {
@@ -242,6 +531,32 @@ function App() {
     };
   }, [activeDir, isReady]);
 
+  // Close slash dropdown when clicking outside
+  useEffect(function() {
+    function onDocClick(e) {
+      if (!showDropdown) return;
+      var wrapper = inputRef.current && inputRef.current.closest('.input-wrapper');
+      var dropdown = dropdownRef.current;
+      if (dropdown && dropdown.contains(e.target)) return;
+      if (wrapper && wrapper.contains(e.target)) return;
+      setShowDropdown(false);
+    }
+    document.addEventListener('click', onDocClick);
+    return function() {
+      document.removeEventListener('click', onDocClick);
+    };
+  }, [showDropdown]);
+
+  // Auto-scroll slash dropdown to keep selected item visible
+  useEffect(function() {
+    if (!showDropdown || !dropdownRef.current) return;
+    var dropdown = dropdownRef.current;
+    var selected = dropdown.querySelector('.slash-dropdown-item.selected');
+    if (selected) {
+      selected.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedIndex, showDropdown]);
+
   const handleResizeStart = function(e) {
     isDraggingRef.current = true;
     startYRef.current = e.clientY;
@@ -250,6 +565,7 @@ function App() {
     document.body.style.userSelect = 'none';
     window.addEventListener('mousemove', handleResizeMove);
     window.addEventListener('mouseup', handleResizeEnd);
+    window.addEventListener('blur', handleResizeEnd, { once: true });
   };
 
   const handleResizeMove = function(e) {
@@ -260,11 +576,13 @@ function App() {
   };
 
   const handleResizeEnd = function() {
+    if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
     document.body.style.cursor = '';
     document.body.style.userSelect = '';
     window.removeEventListener('mousemove', handleResizeMove);
     window.removeEventListener('mouseup', handleResizeEnd);
+    window.removeEventListener('blur', handleResizeEnd);
   };
 
   function measureCellSize() {
@@ -274,15 +592,43 @@ function App() {
     span.style.font = term.options.fontSize + 'px ' + term.options.fontFamily;
     span.style.position = 'absolute';
     span.style.visibility = 'hidden';
+    span.style.whiteSpace = 'nowrap';
     span.textContent = 'W';
     document.body.appendChild(span);
     const rect = span.getBoundingClientRect();
     document.body.removeChild(span);
-    return { cw: rect.width, ch: rect.height };
+    return { cw: rect.width || 9.6, ch: rect.height || 18 };
   }
 
   const handleKeyDown = function(e) {
     if (!activeDir || !isReady || e.isComposing) return;
+
+    // If slash command dropdown is visible, handle navigation inside it
+    if (showDropdown) {
+      var filtered = getFilteredCommands();
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex(function(idx) { return (idx + 1) % filtered.length; });
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex(function(idx) { return (idx - 1 + filtered.length) % filtered.length; });
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        if (filtered.length > 0) {
+          insertCommand(filtered[selectedIndex].name);
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowDropdown(false);
+        return;
+      }
+    }
 
     // Command/Ctrl+Enter always sends the composed message
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -465,6 +811,18 @@ function App() {
         key: 'custom-model-label'
       }, customProvider.model || '未配置'),
 
+      // DevTools button
+      React.createElement('button', {
+        className: 'devtools-btn',
+        onClick: function() {
+          if (window.electronAPI && window.electronAPI.openDevTools) {
+            window.electronAPI.openDevTools();
+          }
+        },
+        title: '打开开发者工具',
+        key: 'devtools-btn'
+      }, '🛠️'),
+
       // Settings button
       React.createElement('button', {
         className: 'settings-btn',
@@ -494,8 +852,16 @@ function App() {
           className: 'chat-input',
           placeholder: activeDir ? '\u5728\u6b64\u8f93\u5165\u6d88\u606f...' : '\u8bf7\u5148\u5728\u5de6\u4fa7\u9009\u62e9\u4e00\u4e2a\u76ee\u5f55',
           value: inputValue,
-          onChange: function(e) { setInputValue(e.target.value); },
+          onChange: function(e) {
+            var val = e.target.value;
+            var pos = e.target.selectionStart || 0;
+            setInputValue(val);
+            updateDropdown(val, pos);
+          },
           onKeyDown: handleKeyDown,
+          onClick: function(e) {
+            updateDropdown(inputValue, e.target.selectionStart || 0);
+          },
           disabled: !activeDir || !isReady,
           key: 'textarea'
         }),
@@ -507,6 +873,29 @@ function App() {
           key: 'send'
         }, '\u27a4')
       ]),
+      showDropdown && React.createElement('div', {
+        className: 'slash-dropdown',
+        ref: dropdownRef,
+        key: 'slash-dropdown'
+      }, function() {
+        var filtered = getFilteredCommands();
+        if (filtered.length === 0) {
+          return React.createElement('div', { className: 'slash-dropdown-empty', key: 'empty' },
+            '\u672a\u627e\u5230\u5339\u914d\u7684\u547d\u4ee4'
+          );
+        }
+        return filtered.slice(0, 10).map(function(cmd, idx) {
+          return React.createElement('div', {
+            className: 'slash-dropdown-item ' + (idx === selectedIndex ? 'selected' : ''),
+            key: 'cmd-' + cmd.name,
+            onMouseEnter: function() { setSelectedIndex(idx); },
+            onClick: function() { insertCommand(cmd.name); }
+          }, [
+            React.createElement('span', { className: 'slash-cmd-name', key: 'name' }, cmd.name),
+            React.createElement('span', { className: 'slash-cmd-desc', key: 'desc' }, cmd.description || '')
+          ]);
+        });
+      }()),
       React.createElement('div', { className: 'input-hint', key: 'hint' }, [
         React.createElement('kbd', { key: 'kbd1' }, '\u2318+Enter'),
         ' \u53d1\u9001 \u00b7 \u70b9\u51fb\u27a4 \u4e5f\u53ef\u53d1\u9001'
@@ -521,7 +910,7 @@ function App() {
     key: 'modal-overlay'
   }, React.createElement('div', { className: 'modal-content', key: 'modal-content' }, [
     React.createElement('div', { className: 'modal-header', key: 'modal-header' }, [
-      React.createElement('h3', { key: 'modal-title' }, '模型设置'),
+      React.createElement('h3', { key: 'modal-title' }, '设置'),
       React.createElement('button', {
         className: 'modal-close-btn',
         onClick: function() { setShowSettingsModal(false); },
@@ -608,6 +997,28 @@ function App() {
         }, GITHUB_COPILOT_MODELS.map(function(m) {
           return React.createElement('option', { value: m.id, key: 'opt-model-' + m.id }, m.name);
         }))
+      ]),
+
+      // Divider
+      React.createElement('div', { className: 'modal-divider', key: 'divider-terminal' }),
+
+      // Terminal settings
+      React.createElement('div', { className: 'form-group', key: 'form-max-rows' }, [
+        React.createElement('label', { key: 'label-max-rows' }, '最大终端行数 (50-1000)'),
+        React.createElement('input', {
+          className: 'form-input',
+          type: 'number',
+          min: 50,
+          max: 1000,
+          value: maxTerminalRows,
+          onChange: function(e) {
+            var val = parseInt(e.target.value, 10);
+            if (!isNaN(val) && val >= 50 && val <= 1000) {
+              setMaxTerminalRows(val);
+            }
+          },
+          key: 'input-max-rows'
+        })
       ]),
 
       // Save button for custom provider
