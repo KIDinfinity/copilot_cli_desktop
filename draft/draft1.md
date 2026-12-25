@@ -1,0 +1,4 @@
+sprint 192:
+
+1.MDLHK-1914
+在/Users/226838/Documents/company/opus-ui/packages/Opus/Pages/Process/POS/DataVerification/action.config.ts这里submit的validate就已经有12个error了，数据为submit errors\_\_\_\_ [[{"message":"Required!","field":"mobilePhone"}],[{"message":"Required!","field":"otherPhoneNumber1"}],[{"message":"Required!","field":"otherPhoneNumber2"}],[{"message":"Required!","field":"mobilePhone"}],[{"message":"Required!","field":"otherPhoneNumber1"}],[{"message":"Required!","field":"otherPhoneNumber2"}],[{"message":"Required!","field":"mobilePhone"}],[{"message":"Required!","field":"otherPhoneNumber1"}],[{"message":"Required!","field":"otherPhoneNumber2"}],[{"message":"Required!","field":"mobilePhone"}],[{"message":"Required!","field":"otherPhoneNumber1"}],[{"message":"Required!","field":"otherPhoneNumber2"}]]，重复的很多，需要看看为什么，不能单单根据fieldid来（不同section可能有相同fieldid，所以sectionid+field才能惟一）

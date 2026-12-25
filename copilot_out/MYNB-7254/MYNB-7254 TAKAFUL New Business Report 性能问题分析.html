@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<!-- saved from url=(0048)http://10.22.89.230:8080/api/files/27632/content -->
+<html lang="zh-CN"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MYNB-7254 TAKAFUL New Business Report 性能问题分析</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    /*
+     * FWD Brand Color System
+     * Background : #F8F9F9  (FWD Grey 20%)
+     * Card       : #FFFFFF
+     * Body text  : #183028  (FWD Dark Green)
+     * Muted text : #5A6B66  (FWD Dark Green 淡化)
+     * Accent     : #E87722  (FWD Orange)
+     * Success    : #6ECEB2  (FWD Light Green)
+     * Warning    : #FED141  (FWD Yellow)
+     * Danger     : #D94040
+     */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+                   "PingFang SC", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.75;
+      color: #183028;
+      background: #F8F9F9;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Layout ── */
+    .page-wrapper {
+      margin: 0 auto;
+    }
+    .doc-header {
+      background: linear-gradient(135deg, #E87722 0%, #183028 100%);
+      color: #fff;
+      border-radius: 12px 12px 0 0;
+      padding: 2rem 2.5rem 1.5rem;
+      margin-bottom: 0;
+    }
+    .doc-header .doc-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.4rem;
+    }
+    .doc-header .doc-meta {
+      font-size: 0.8rem;
+      opacity: 0.75;
+    }
+    .doc-body {
+      background: #FFFFFF;
+      border-radius: 0 0 12px 12px;
+      padding: 2rem 2.5rem 3rem;
+      box-shadow: 0 4px 24px rgba(24,48,40,0.10);
+    }
+
+    /* ── TOC ── */
+    .toc-wrapper {
+      background: #FFF7F0;
+      border: 1px solid #F5C99A;
+      border-radius: 8px;
+      padding: 1rem 1.4rem;
+      margin-bottom: 2rem;
+    }
+    .toc-wrapper::before {
+      content: "📋 目录";
+      display: block;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #E87722;
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.05em;
+    }
+    .toc-wrapper .toc { font-size: 0.875rem; }
+    .toc-wrapper .toc ul { margin-left: 1.2rem; }
+    .toc-wrapper .toc a {
+      color: #E87722;
+      text-decoration: none;
+    }
+    .toc-wrapper .toc a:hover { text-decoration: underline; }
+
+    /* ── Typography ── */
+    .doc-body h1, .doc-body h2, .doc-body h3,
+    .doc-body h4, .doc-body h5, .doc-body h6 {
+      font-weight: 600;
+      line-height: 1.3;
+      margin-top: 2rem;
+      margin-bottom: 0.75rem;
+    }
+    .doc-body h1 {
+      font-size: 1.6rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 2px solid #E87722;
+      color: #E87722;
+      margin-top: 0;
+    }
+    .doc-body h2 {
+      font-size: 1.25rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid #D5DDD9;
+      color: #183028;
+    }
+    .doc-body h3 { font-size: 1.05rem; color: #183028; }
+    .doc-body h4 { font-size: 0.95rem; color: #5A6B66; }
+
+    .doc-body p { margin-bottom: 1rem; }
+
+    /* ── Links ── */
+    .doc-body a { color: #E87722; text-decoration: none; }
+    .doc-body a:hover { text-decoration: underline; }
+
+    /* ── Lists ── */
+    .doc-body ul, .doc-body ol {
+      margin: 0.5rem 0 1rem 1.5rem;
+    }
+    .doc-body li { margin-bottom: 0.3rem; }
+
+    /* ── Blockquote (default: info/green) ── */
+    .doc-body blockquote {
+      margin: 1rem 0;
+      padding: 0.8rem 1.2rem;
+      border-left: 4px solid #6ECEB2;
+      background: #F0FBF7;
+      border-radius: 0 6px 6px 0;
+      color: #183028;
+      font-style: normal;
+    }
+    .doc-body blockquote p { margin: 0; }
+
+    /* ── Callout: ⚠️ warning (bold starts with ⚠) ── */
+    .doc-body blockquote:has(> p > strong:first-child) {
+      border-left-color: #FED141;
+      background: #FFFBEC;
+    }
+
+    /* ── Code ── */
+    .doc-body code {
+      font-family: "JetBrains Mono", "Fira Code", "Cascadia Code",
+                   "Source Code Pro", Consolas, monospace;
+      font-size: 0.875rem;
+      background: #F8F9F9;
+      border: 1px solid #D5DDD9;
+      border-radius: 4px;
+      padding: 0.1em 0.4em;
+      color: #E87722;
+    }
+    .doc-body pre {
+      background: #183028;
+      border-radius: 8px;
+      padding: 1.2rem 1.4rem;
+      margin: 1rem 0;
+      overflow-x: auto;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .doc-body pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #6ECEB2;
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    /* ── Tables ── */
+    .doc-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(24,48,40,0.08);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .doc-body th {
+      background: #183028;
+      color: #fff;
+      padding: 0.7rem 1rem;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.85rem;
+      letter-spacing: 0.03em;
+    }
+    .doc-body td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid #D5DDD9;
+    }
+    .doc-body tr:last-child td { border-bottom: none; }
+    .doc-body tr:nth-child(even) { background: #F8F9F9; }
+    .doc-body tr:hover { background: #FFF7F0; transition: background 0.15s; }
+
+    /* ── Horizontal Rule ── */
+    .doc-body hr {
+      border: none;
+      border-top: 2px solid #D5DDD9;
+      margin: 2rem 0;
+    }
+
+    /* ── Badges / Strong ── */
+    .doc-body strong { color: #183028; font-weight: 600; }
+
+    /* ── Danger badge: text marked ~~strikethrough~~ styled red ── */
+    .doc-body del { color: #D94040; text-decoration: line-through; }
+
+    /* ── Footer ── */
+    .doc-footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.75rem;
+      color: #5A6B66;
+    }
+    .doc-footer a { color: #5A6B66; }
+
+    /* ── Print ── */
+    @media print {
+      body { background: #fff; padding: 0; }
+      .doc-header { background: #E87722 !important; -webkit-print-color-adjust: exact; }
+      .doc-body { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="doc-header">
+      <div class="doc-title">MYNB-7254 TAKAFUL New Business Report 性能问题分析</div>
+      <div class="doc-meta">生成时间：2026-10-21 18:03:03</div>
+    </div>
+    <div class="doc-body">
+      <div class="toc-wrapper"><div class="toc"><div class="toc"><span class="toctitle">目录</span><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#mynb-7254-takaful-new-business-report">MYNB-7254 TAKAFUL New Business Report 性能问题分析</a><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_1">一、问题分析</a><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#11">1.1 用户反馈</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#12-explain">1.2 EXPLAIN 定位结论</a></li>
+</ul>
+</li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_2">二、根因论证</a><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#21-straight_join">2.1 根因一（主因）：straight_join 强制固定驱动表，扼杀索引选择</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#22-base-cte-join">2.2 根因二：base CTE 先做重 JOIN 再分区排名，放大扫描量</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#23-join-cte-mdlth-10605">2.3 根因三：小结果集后才 JOIN 的大 CTE 未预过滤（与 MDLTH-10605 同源）</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#24-my">2.4 根因四：MY 使用了「旧版」数据集脚本</a></li>
+</ul>
+</li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_3">三、查询结果（证据清单）</a><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#31-jira">3.1 Jira</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#32">3.2 代码片段</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#33">3.3 日志</a></li>
+</ul>
+</li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_4">四、优化建议（按收益排序）</a><ul>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_5">建议的改写骨架</a></li>
+</ul>
+</li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#jira">五、相关 Jira</a></li>
+<li><a href="http://10.22.89.230:8080/api/files/27632/content#_6">六、结论</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</div></div>
+<h1 id="mynb-7254-takaful-new-business-report">MYNB-7254 TAKAFUL New Business Report 性能问题分析<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#mynb-7254-takaful-new-business-report" title="Permanent link">¶</a></h1>
+<blockquote>
+<p>分析对象：运维提供的 EXPLAIN 结果（<code>1792576411388_2026年10月21日5时45分 Result 1.xlsx</code>）<br>
+关联 Jira：<strong>MYNB-7254</strong>（TAKAFUL New Business Report Performance）<br>
+Region：MY ｜ 分析日期：2026-10-21</p>
+</blockquote>
+<hr>
+<h2 id="_1">一、问题分析<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_1" title="Permanent link">¶</a></h2>
+<h3 id="11">1.1 用户反馈<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#11" title="Permanent link">¶</a></h3>
+<blockquote>
+<p>The report generation time for <strong>FWDIB</strong> is noticeably faster than <strong>FWD Takaful</strong>, even though the FWDIB report size is 3-4 times larger.<br>
+Developers may refer to the Jira ticket below, which relates to a performance enhancement request implemented for FWDIB in 2024.<br>
+[CAP design on NB report for performance tuning 6162]</p>
+</blockquote>
+<p>即：<strong>FWD Takaful（MY）的 NB Report 比 FWDIB 慢很多，但数据量反而更小</strong>。用户明确指向 2024 年 FWDIB 做过的同类性能优化（CAP-6162）。</p>
+<h3 id="12-explain">1.2 EXPLAIN 定位结论<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#12-explain" title="Permanent link">¶</a></h3>
+<p>Excel 中共 <strong>76 行</strong> EXPLAIN 记录，可确认该 SQL 就是 <strong>NB Report 数据集 <code>DATA_BS_NB_00001</code></strong>（<code>DATA_MY_NB_00007</code> 为 MY 专用变体）。判定依据：EXPLAIN 中出现的表/别名与代码仓库中该数据集的 SQL 完全对应。</p>
+<p>关键表与数据量：</p>
+<table>
+<thead>
+<tr>
+<th>表（别名）</th>
+<th>库</th>
+<th>type</th>
+<th>rows</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bpm_biz_process</code>（<strong>bp</strong>）</td>
+<td>flowable</td>
+<td><strong>ALL（全表扫描）</strong></td>
+<td><strong>761,661</strong></td>
+<td>⚠️ 案件主表，<strong>未走任何索引</strong></td>
+</tr>
+<tr>
+<td><code>act_hi_taskinst</code>（aht）</td>
+<td>flowable</td>
+<td>ref</td>
+<td>4</td>
+<td>走 <code>ACT_IDX_HI_TASK_INST_PROCINST</code> ✅</td>
+</tr>
+<tr>
+<td><code>act_hi_procinst</code>（ahp）</td>
+<td>flowable</td>
+<td>eq_ref</td>
+<td>1</td>
+<td>走主键 ✅</td>
+</tr>
+<tr>
+<td><code>uw_client_role</code>（<strong>ucr</strong>）</td>
+<td>owb_nb</td>
+<td><strong>ALL（全表扫描）</strong></td>
+<td><strong>2,198,466</strong></td>
+<td>⚠️ 220 万行全扫，且 <code>Using filesort</code></td>
+</tr>
+<tr>
+<td><code>evy_ru_reason_detail</code>（<strong>errd</strong>）</td>
+<td>venus_envoy</td>
+<td><strong>ALL</strong></td>
+<td><strong>221,584</strong></td>
+<td>⚠️ MATERIALIZED 子查询全扫</td>
+</tr>
+<tr>
+<td><code>navi_information</code>（ni）</td>
+<td>flowable</td>
+<td>ref</td>
+<td>1,666</td>
+<td>走 <code>idx_navi_lateral_lookup</code> ✅</td>
+</tr>
+<tr>
+<td>派生表 <code>&lt;derived7&gt;</code></td>
+<td>—</td>
+<td>ALL</td>
+<td><strong>1,597,801</strong></td>
+<td>被重复物化 <strong>5 次</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>最严重问题</strong>：<code>flowable.bpm_biz_process</code> 有 <strong>5 个可用索引</strong>（<code>ind_proc_ins_id</code>、<code>idx_case_category</code>、<code>idx_case_category_status</code>、<code>idx_inquiry_business_no</code>、<code>idx_case_category_submission_date</code>、<code>idx_case_category_proc_business</code>），但 <code>possible_keys</code> 全部有值却 <strong><code>key = NULL</code></strong>，最终走了 <code>type=ALL</code> 全表扫描 76 万行 —— <strong>这是典型且可修复的性能缺陷</strong>。</p>
+<hr>
+<h2 id="_2">二、根因论证<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_2" title="Permanent link">¶</a></h2>
+<h3 id="21-straight_join">2.1 根因一（主因）：<code>straight_join</code> 强制固定驱动表，扼杀索引选择<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#21-straight_join" title="Permanent link">¶</a></h3>
+<p>数据集 SQL（<code>DATA_BS_NB_00001</code>）的 <code>base</code> CTE 写法：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">from</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">bpm_biz_process</span><span class="w"> </span><span class="n">bp</span>
+<span class="n">straight_join</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_procinst</span><span class="w"> </span><span class="n">ahp</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">ahp</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="n">straight_join</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_taskinst</span><span class="w"> </span><span class="n">aht</span><span class="w">  </span><span class="k">on</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="k">where</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">case_category</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">(</span><span class="s1">'BP_NB_CTG003'</span><span class="p">,</span><span class="s1">'BP_AP_CTG02'</span><span class="p">,</span><span class="s1">'BP_NB_CTG002'</span><span class="p">,</span><span class="s1">'BP_NB_CTG001'</span><span class="p">)</span>
+<span class="cm">/*bs_submission_date*/</span><span class="w"> </span><span class="cm">/*bs_decision_date*/</span><span class="w"> </span><span class="cm">/*bs_business_no*/</span><span class="w"> </span><span class="p">...</span>
+</code></pre></div>
+
+<ul>
+<li><code>STRAIGHT_JOIN</code> <strong>强制 MySQL 按书写顺序固定驱动表</strong>，禁止优化器重排连接顺序。</li>
+<li>于是 <code>bp</code> 必须作为<strong>驱动表被完整读取</strong>，无法转为被驱动表去走 <code>idx_case_category_submission_date</code>。</li>
+<li>这正好解释 EXPLAIN：<code>possible_keys</code> 列出了索引，但 <code>key = NULL</code> + <code>type = ALL</code>。</li>
+<li>后果：76 万行案件全表扫描 → 再逐行驱动 <code>act_hi_taskinst</code>（<code>straight_join</code> 另一处），中段长时间无输出，页面/导出表现为「很慢」。</li>
+</ul>
+<blockquote>
+<p>代码证据（MyBatis/数据集脚本）：<br>
+<code>owb-report-center/db/src/main/resources/db/changelog/20260930-03-updateData-rpc_data_set-VNNB-4845.xml</code><br>
+<code>20260625-03-updateData-rpc_data_set-MDLTH-10505.xml</code> 均含 <code>straight_join</code>。</p>
+</blockquote>
+<h3 id="22-base-cte-join">2.2 根因二：<code>base</code> CTE 先做重 JOIN 再分区排名，放大扫描量<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#22-base-cte-join" title="Permanent link">¶</a></h3>
+<p><code>base</code> CTE 先把 <code>bpm_biz_process</code> × <code>act_hi_procinst</code> × <code>act_hi_taskinst</code> <strong>三表 JOIN 展开</strong>，再做：<br>
+- <code>base_ranked</code>：两个 <code>row_number() over (partition by inquiry_business_no ...)</code> 窗口函数<br>
+- <code>latest</code>：取 <code>rn_desc = 1</code><br>
+- <code>base_agg</code>：<code>group by inquiry_business_no</code></p>
+<p>即「先展开、后收敛」。案件表未过滤（仅 <code>case_category</code> 4 值 + 日期占位符），<code>act_hi_taskinst</code> 又是每 proc 多行，展开后行数被放大数倍，才进入窗口函数排序。</p>
+<h3 id="23-join-cte-mdlth-10605">2.3 根因三：小结果集后才 JOIN 的大 CTE 未预过滤（与 MDLTH-10605 同源）<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#23-join-cte-mdlth-10605" title="Permanent link">¶</a></h3>
+<ul>
+<li><code>uci2</code> / <code>uci3</code> / <code>ucvs</code> / <code>uif2</code> 都是 <code>owb_nb.uw_client_info × uw_client_role</code>，<strong>INNER JOIN <code>bbp</code> 后</strong>才聚合。</li>
+<li>EXPLAIN 中 <code>ucr</code> 走 <code>type=ALL</code> 扫 <strong>219 万行 + Using filesort</strong>，正是因为在被 <code>bbp</code> 收窄之前就开始全表扫。</li>
+<li><code>errd</code>（<code>evy_ru_reason_detail</code>，22 万行）作为 MATERIALIZED 子查询全表扫描，也是同一模式。</li>
+<li><code>usi</code> CTE 对 <code>security_user_group</code> 的 <code>group by user_id</code> + <code>where user_id in (select assignee from bbp)</code>，派生表 <code>&lt;derived7&gt;</code>（<strong>159 万行</strong>）被 <strong>重复物化 5 次</strong>（id=2/9/23/48/108），每次都要重算。</li>
+</ul>
+<h3 id="24-my">2.4 根因四：MY 使用了「旧版」数据集脚本<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#24-my" title="Permanent link">¶</a></h3>
+<p>关键对比 —— 仓库中存在两套 NB Report 脚本：</p>
+<table>
+<thead>
+<tr>
+<th>版本</th>
+<th>文件</th>
+<th>特征</th>
+<th>性能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>优化版（推荐）</strong></td>
+<td><code>20250815-04-updateData-MYNB-5566-teemo.xml</code>（<code>context="my"</code>）<br><code>DATA_MY_NB_00007</code></td>
+<td><code>ranked_bp</code> 先 <code>ROW_NUMBER() OVER (PARTITION BY bp.inquiry_business_no ORDER BY aht.START_TIME_ DESC)</code> 收敛到 <code>rn=1</code>，<strong>再</strong>关联其他表；无 <code>straight_join</code>；含 <code>bp.not_wait = 1</code> 预过滤</td>
+<td>✅ 先收窄再 JOIN</td>
+</tr>
+<tr>
+<td><strong>慢版（当前 EXPLAIN 对应）</strong></td>
+<td><code>20260930-03-...-VNNB-4845.xml</code>、<code>20260625-03-...-MDLTH-10505.xml</code>（<strong>无 region context，全局生效</strong>）</td>
+<td><code>base</code> → <code>base_ranked</code> → <code>latest</code> → <code>base_agg</code>，三表 <code>straight_join</code> 全展开</td>
+<td>❌ 全表扫描 76 万</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>20260123-01-updateDate-rpc_data_set-kane.xml</code> 版本已用 <code>row_number()</code> 且无 <code>straight_join</code>，属中间态。</li>
+<li><strong>MYNB-5566（MY 专用优化版）在 2025-08 就做过一次设计</strong>，但后续 VNNB-4845（2026-09）/ MDLTH-10505（2026-06）等<strong>无 context 的全局脚本</strong>很可能把 MY 库覆盖回了慢版 —— 这正好解释「FWDIB 快、MY 慢」。</li>
+</ul>
+<blockquote>
+<p>也与知识库 <code>biz-mdlth10605-task-tat-report-export</code> 记录的教训一致：<strong>无 <code>context=</code> 的 Liquibase changeset 会全局生效，反复覆盖各 region 的本地优化</strong>。</p>
+</blockquote>
+<hr>
+<h2 id="_3">三、查询结果（证据清单）<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_3" title="Permanent link">¶</a></h2>
+<h3 id="31-jira">3.1 Jira<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#31-jira" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Jira</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MYNB-7254</strong></td>
+<td><em>TAKAFUL New Business Report Performance</em>。FWDIB 报表比 FWD Takaful 快，且 FWDIB 数据量还大 3-4 倍。无 businessRule / acceptanceCriteria / designDetail，<strong>无评论</strong></td>
+</tr>
+<tr>
+<td><strong>CAP-6162</strong></td>
+<td>Jira 描述中引用的 2024 年 FWDIB NB report 性能调优设计（用户要求开发参考）</td>
+</tr>
+<tr>
+<td><strong>MYNB-5566</strong></td>
+<td>MY 专用 NB 数据集优化（<code>DATA_MY_NB_00007</code>），已采用「先 rank 收敛再 JOIN」模式</td>
+</tr>
+<tr>
+<td><strong>VNNB-4845</strong></td>
+<td>2026-09 更新 <code>DATA_BS_NB_00001</code>，引入当前慢版 <code>base</code> + <code>straight_join</code> 结构</td>
+</tr>
+<tr>
+<td><strong>MDLTH-10505</strong></td>
+<td>2026-06 同源更新 <code>DATA_BS_NB_00001</code>（同慢版）</td>
+</tr>
+<tr>
+<td><strong>MDLTH-10605 / MDLTH-9990 / MDLTH-5411</strong></td>
+<td>同族报表 <code>BS_NB_00002</code> 的历史性能事故（全表扫描 → 导出超时），与本次同源模式</td>
+</tr>
+<tr>
+<td><strong>OWBBAUT-3055 / VENUS-18334</strong></td>
+<td><code>bpm_biz_process</code> 索引相关变更</td>
+</tr>
+</tbody>
+</table>
+<h3 id="32">3.2 代码片段<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#32" title="Permanent link">¶</a></h3>
+<p><strong>文件</strong>：<code>IdeaProjects/owb-report-center/db/src/main/resources/db/changelog/20260930-03-updateData-rpc_data_set-VNNB-4845.xml</code></p>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- base CTE：三表 straight_join 全展开（问题源头）</span>
+<span class="n">base</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">select</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">ASSIGNEE_</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">assignee</span><span class="p">,</span><span class="w"> </span><span class="n">ahp</span><span class="p">.</span><span class="n">START_TIME_</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">ahp_start</span><span class="p">,</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">START_TIME_</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">aht_start</span>
+<span class="w">  </span><span class="k">from</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">bpm_biz_process</span><span class="w"> </span><span class="n">bp</span>
+<span class="w">  </span><span class="n">straight_join</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_procinst</span><span class="w"> </span><span class="n">ahp</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">ahp</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="w">  </span><span class="n">straight_join</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_taskinst</span><span class="w">  </span><span class="n">aht</span><span class="w"> </span><span class="k">on</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="w">  </span><span class="k">where</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">case_category</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="p">(</span><span class="s1">'BP_NB_CTG003'</span><span class="p">,</span><span class="s1">'BP_AP_CTG02'</span><span class="p">,</span><span class="s1">'BP_NB_CTG002'</span><span class="p">,</span><span class="s1">'BP_NB_CTG001'</span><span class="p">)</span>
+<span class="w">  </span><span class="cm">/*bs_submission_date*/</span><span class="w"> </span><span class="cm">/*bs_decision_date*/</span><span class="w"> </span><span class="cm">/*bs_business_no*/</span><span class="w"> </span><span class="cm">/*bs_policy_effective_date*/</span><span class="w"> </span><span class="cm">/*ph_issue_date*/</span>
+<span class="p">),</span>
+<span class="n">base_ranked</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span><span class="w">   </span><span class="c1">-- 展开后才排名</span>
+<span class="w">  </span><span class="k">select</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="o">*</span><span class="p">,</span>
+<span class="w">    </span><span class="n">row_number</span><span class="p">()</span><span class="w"> </span><span class="n">over</span><span class="w"> </span><span class="p">(</span><span class="n">partition</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">inquiry_business_no</span><span class="w"> </span><span class="k">order</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">ahp_start</span><span class="w"> </span><span class="k">desc</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">aht_start</span><span class="w"> </span><span class="k">desc</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">id</span><span class="w"> </span><span class="k">asc</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">rn_desc</span><span class="p">,</span>
+<span class="w">    </span><span class="n">row_number</span><span class="p">()</span><span class="w"> </span><span class="n">over</span><span class="w"> </span><span class="p">(</span><span class="n">partition</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">inquiry_business_no</span><span class="w"> </span><span class="k">order</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">ahp_start</span><span class="w"> </span><span class="k">asc</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">aht_start</span><span class="w"> </span><span class="k">desc</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">id</span><span class="w"> </span><span class="k">asc</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">rn_asc</span>
+<span class="w">  </span><span class="k">from</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="n">b</span>
+<span class="p">),</span>
+<span class="n">latest</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span><span class="k">select</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">base_ranked</span><span class="w"> </span><span class="k">where</span><span class="w"> </span><span class="n">rn_desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">),</span>
+<span class="n">base_agg</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="p">(</span><span class="k">select</span><span class="w"> </span><span class="n">inquiry_business_no</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="k">from</span><span class="w"> </span><span class="n">base_ranked</span><span class="w"> </span><span class="k">group</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="n">inquiry_business_no</span><span class="p">),</span>
+</code></pre></div>
+
+<p><strong>对照优化版</strong>：<code>20250815-04-updateData-MYNB-5566-teemo.xml</code>（<code>context="my"</code>，<code>DATA_MY_NB_00007</code>）</p>
+<div class="codehilite"><pre><span></span><code><span class="k">WITH</span><span class="w"> </span><span class="n">ranked_bp</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">ASSIGNEE_</span><span class="p">,</span>
+<span class="w">         </span><span class="n">ROW_NUMBER</span><span class="p">()</span><span class="w"> </span><span class="n">OVER</span><span class="w"> </span><span class="p">(</span><span class="n">PARTITION</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">inquiry_business_no</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">START_TIME_</span><span class="w"> </span><span class="k">DESC</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">rn</span>
+<span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">bpm_biz_process</span><span class="w"> </span><span class="n">bp</span>
+<span class="w">  </span><span class="k">INNER</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_taskinst</span><span class="w"> </span><span class="n">aht</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">PROC_INST_ID_</span>
+<span class="w">  </span><span class="k">WHERE</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">not_wait</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
+<span class="w">    </span><span class="k">AND</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">case_category</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="s1">'BP_NB_CTG003'</span><span class="p">,</span><span class="s1">'BP_AP_CTG02'</span><span class="p">,</span><span class="s1">'BP_NB_CTG002'</span><span class="p">,</span><span class="s1">'BP_NB_CTG001'</span><span class="p">)</span>
+<span class="w">    </span><span class="cm">/*bs_submission_date*/</span><span class="w"> </span><span class="cm">/*bs_business_no*/</span>
+<span class="p">),</span>
+<span class="n">bbp</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">ranked_bp</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">rn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w">   </span><span class="c1">-- 先收敛成小结果集</span>
+<span class="c1">-- 后续 errg / information / upe / uci2 / ucvs 全部 INNER JOIN bbp 收窄</span>
+</code></pre></div>
+
+<h3 id="33">3.3 日志<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#33" title="Permanent link">¶</a></h3>
+<p>本次为 EXPLAIN 静态分析，未查询运行日志。如需进一步确认，可对 MY 环境按报表数据集抓取慢 SQL 日志（<code>DATA_BS_NB_00001</code> / owb-report-center）。</p>
+<hr>
+<h2 id="_4">四、优化建议（按收益排序）<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_4" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>措施</th>
+<th>预期收益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td><strong>去掉 <code>base</code> CTE 中的 <code>straight_join</code></strong>，改为 <code>INNER JOIN</code>，让优化器自主选择驱动表，走 <code>idx_case_category_submission_date</code> / <code>idx_case_category_proc_business</code></td>
+<td>最高。<code>bp</code> 由 76 万行全扫降为按 <code>case_category</code> + 日期范围索引定位</td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td><strong>改为「先收敛再 JOIN」</strong>：参照 <code>DATA_MY_NB_00007</code>（MYNB-5566），用 <code>ROW_NUMBER() OVER (PARTITION BY bp.inquiry_business_no ...)</code> 先取 <code>rn=1</code>，再关联 <code>nb_policy</code>/<code>uw_*</code>/<code>evy_*</code></td>
+<td>高。避免 <code>&lt;derived7&gt;</code>（159 万行）被重复物化 5 次</td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td><strong>给 <code>bpm_biz_process</code> 补齐/确认复合索引</strong>：<code>(case_category, submission_date)</code> 已存在（<code>idx_case_category_submission_date</code>，VENUS-julien/20251105-01），需确认 MY 库实际已建；并评估 <code>(case_category, status, submission_date)</code></td>
+<td>高。覆盖最常见过滤组合</td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td><strong>前置大表过滤</strong>：<code>uw_client_role</code>（219 万行）等 CTE 先按 <code>application_no in (select ... from bbp)</code> 收窄，再聚合，消除 <code>type=ALL</code> + <code>Using filesort</code></td>
+<td>中高</td>
+</tr>
+<tr>
+<td><strong>5</strong></td>
+<td><strong><code>evy_ru_reason_detail</code>（22 万行）</strong> 的 <code>exists</code> 子查询改为先用 <code>bbp.inquiry_business_no</code> 收窄，避免 MATERIALIZED 全表扫</td>
+<td>中</td>
+</tr>
+<tr>
+<td><strong>6</strong></td>
+<td><strong>消除无谓 <code>DISTINCT</code> 和重复派生物化</strong>：确认 <code>select distinct</code> 是否必要；<code>usi</code> / <code>&lt;derived7&gt;</code> 建议物化为临时表或加索引</td>
+<td>中</td>
+</tr>
+<tr>
+<td><strong>7</strong></td>
+<td><strong>统一 Region 数据集版本</strong>：为 MY 显式声明 <code>context="my"</code> 的 changeset，避免被 VNNB-4845 / MDLTH-10505 等<strong>无 context 全局脚本</strong>覆盖（对齐知识库 <code>biz-mdlth10605-task-tat-report-export</code> 的教训）</td>
+<td>中（治理类，防复发）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_5">建议的改写骨架<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_5" title="Permanent link">¶</a></h3>
+<div class="codehilite"><pre><span></span><code><span class="k">WITH</span><span class="w"> </span><span class="n">ranked_bp</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">ASSIGNEE_</span><span class="p">,</span>
+<span class="w">         </span><span class="n">ROW_NUMBER</span><span class="p">()</span><span class="w"> </span><span class="n">OVER</span><span class="w"> </span><span class="p">(</span><span class="n">PARTITION</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">inquiry_business_no</span>
+<span class="w">                            </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="k">COALESCE</span><span class="p">(</span><span class="n">aht</span><span class="p">.</span><span class="n">START_TIME_</span><span class="p">,</span><span class="w"> </span><span class="n">ahp</span><span class="p">.</span><span class="n">START_TIME_</span><span class="p">)</span><span class="w"> </span><span class="k">DESC</span><span class="p">,</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">id</span><span class="w"> </span><span class="k">ASC</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">rn_desc</span>
+<span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">bpm_biz_process</span><span class="w"> </span><span class="n">bp</span>
+<span class="w">  </span><span class="k">INNER</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_procinst</span><span class="w"> </span><span class="n">ahp</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">ahp</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="w">  </span><span class="k">INNER</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">flowable</span><span class="p">.</span><span class="n">act_hi_taskinst</span><span class="w">  </span><span class="n">aht</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">aht</span><span class="p">.</span><span class="n">PROC_INST_ID_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">proc_inst_id</span>
+<span class="w">  </span><span class="k">WHERE</span><span class="w"> </span><span class="n">bp</span><span class="p">.</span><span class="n">case_category</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="s1">'BP_NB_CTG003'</span><span class="p">,</span><span class="s1">'BP_AP_CTG02'</span><span class="p">,</span><span class="s1">'BP_NB_CTG002'</span><span class="p">,</span><span class="s1">'BP_NB_CTG001'</span><span class="p">)</span>
+<span class="w">    </span><span class="cm">/*bs_submission_date*/</span><span class="w"> </span><span class="cm">/*bs_business_no*/</span>
+<span class="p">),</span>
+<span class="n">bbp</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">ranked_bp</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">rn_desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w">   </span><span class="c1">-- 关键：小结果集</span>
+<span class="c1">-- 其余 CTE 一律 INNER JOIN bbp 收窄后再聚合</span>
+</code></pre></div>
+
+<hr>
+<h2 id="jira">五、相关 Jira<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#jira" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>Jira No</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>本次问题</strong></td>
+<td><strong>MYNB-7254</strong></td>
+</tr>
+<tr>
+<td>用户引用的参照设计（FWDIB 2024 优化）</td>
+<td><strong>CAP-6162</strong></td>
+</tr>
+<tr>
+<td>MY 专用 NB 数据集优化（可直接复用其写法）</td>
+<td><strong>MYNB-5566</strong></td>
+</tr>
+<tr>
+<td>引入当前慢版 SQL 的变更</td>
+<td><strong>VNNB-4845</strong>、<strong>MDLTH-10505</strong></td>
+</tr>
+<tr>
+<td>同族报表历史性能事故（同源模式）</td>
+<td>MDLTH-10605、MDLTH-9990、MDLTH-5411</td>
+</tr>
+<tr>
+<td><code>bpm_biz_process</code> 索引变更</td>
+<td>OWBBAUT-3055、VENUS-18334</td>
+</tr>
+<tr>
+<td>MyBatis/Git 关联</td>
+<td><code>owb-report-center</code> 最近提交 <code>VENUS-13673</code>（mergeback V3.3.191_MY_20261204）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="_6">六、结论<a class="headerlink" href="http://10.22.89.230:8080/api/files/27632/content#_6" title="Permanent link">¶</a></h2>
+<ol>
+<li><strong>核心瓶颈</strong>：<code>flowable.bpm_biz_process</code> 被 <strong><code>STRAIGHT_JOIN</code> 强制为驱动表而全表扫描 76 万行</strong>（<code>possible_keys</code> 有 5 个索引，<code>key=NULL</code>），叠加 <code>uw_client_role</code> 219 万行全扫、<code>errd</code> 22 万行物化全扫，以及 159 万行派生表被重复物化 5 次。</li>
+<li><strong>根因</strong>：<code>DATA_BS_NB_00001</code> 当前脚本采用「三表 <code>straight_join</code> 全展开 → 再窗口函数排名」的<strong>反模式</strong>；而已有的 MY 优化版（<code>DATA_MY_NB_00007</code>，MYNB-5566）采用「先 <code>ROW_NUMBER()</code> 收敛 <code>rn=1</code> 再 JOIN」的正确模式。</li>
+<li><strong>为何 FWDIB 快、MY 慢</strong>：FWDIB 在 2024 年已按 CAP-6162 完成优化；MY 的优化版 <code>DATA_MY_NB_00007</code> 很可能被后续<strong>无 <code>context</code> 的全局 changeset（VNNB-4845 / MDLTH-10505）覆盖</strong>，回退到慢版。</li>
+<li><strong>建议</strong>：优先「<strong>去除 <code>straight_join</code> + 改为先收敛再 JOIN</strong>」，并统一 Region 数据集版本治理，避免再次被全局脚本覆盖。</li>
+</ol>
+    </div>
+    <div class="doc-footer">
+      由 <strong>md-to-html</strong> skill 自动生成 &nbsp;·&nbsp;
+      <a href="https://github.com/">AI Document Renderer</a>
+    </div>
+  </div>
+
+</body></html>

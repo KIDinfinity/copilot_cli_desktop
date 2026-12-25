@@ -1,0 +1,150 @@
+[
+  {
+    "name": "R1-entryAge-termBands-edit-fill-saBands-max",
+    "actions": [
+      {
+        "from": "rootValues.entryAgeTermBands[$index].entryAge.max.value",
+        "type": "setField",
+        "targetPath": ["entryAgeSaBands", "$index", "entryAge", "max"],
+        "onlyIfEmpty": true
+      }
+    ],
+    "condition": {
+      "op": "not",
+      "condition": {
+        "op": "isEmpty",
+        "path": "rootValues.entryAgeTermBands[$index].entryAge.max.value"
+      }
+    },
+    "indexList": ["entryAgeTermBands"]
+  },
+  {
+    "name": "R1-entryAge-termBands-edit-fill-saBands-min",
+    "actions": [
+      {
+        "from": "rootValues.entryAgeTermBands[$index].entryAge.min.value",
+        "type": "setField",
+        "targetPath": ["entryAgeSaBands", "$index", "entryAge", "min"],
+        "onlyIfEmpty": true
+      }
+    ],
+    "condition": {
+      "op": "not",
+      "condition": {
+        "op": "isEmpty",
+        "path": "rootValues.entryAgeTermBands[$index].entryAge.min.value"
+      }
+    },
+    "indexList": ["entryAgeTermBands"]
+  },
+  {
+    "name": "R1-entryAge-saBands-add-fill-from-termBands-max",
+    "actions": [
+      {
+        "from": "rootValues.entryAgeTermBands[$index].entryAge.max.value",
+        "type": "setField",
+        "targetPath": ["entryAgeSaBands", "$index", "entryAge", "max"],
+        "onlyIfEmpty": true
+      }
+    ],
+    "condition": {
+      "op": "not",
+      "condition": {
+        "op": "isEmpty",
+        "path": "rootValues.entryAgeTermBands[$index].entryAge.max.value"
+      }
+    },
+    "indexList": ["entryAgeSaBands"],
+    "triggerSource": "listAdd"
+  },
+  {
+    "name": "R1-entryAge-saBands-add-fill-from-termBands-min",
+    "actions": [
+      {
+        "from": "rootValues.entryAgeTermBands[$index].entryAge.min.value",
+        "type": "setField",
+        "targetPath": ["entryAgeSaBands", "$index", "entryAge", "min"],
+        "onlyIfEmpty": true
+      }
+    ],
+    "condition": {
+      "op": "not",
+      "condition": {
+        "op": "isEmpty",
+        "path": "rootValues.entryAgeTermBands[$index].entryAge.min.value"
+      }
+    },
+    "indexList": ["entryAgeSaBands"],
+    "triggerSource": "listAdd"
+  },
+  {
+    "name": "R2a-loadingAllowedInd-Y",
+    "actions": [
+      {
+        "type": "setField",
+        "value": "Y",
+        "targetPath": ["loading", "loadingAllowedInd"]
+      }
+    ],
+    "condition": {
+      "op": "or",
+      "conditions": [
+        {
+          "op": "==",
+          "left": "rootValues.loading.loadingControlRule.extraMortality.allowedInd",
+          "right": "Y"
+        },
+        {
+          "op": "==",
+          "left": "rootValues.loading.loadingControlRule.flatMortality.allowedInd",
+          "right": "Y"
+        },
+        {
+          "op": "==",
+          "left": "rootValues.loading.loadingControlRule.rateAdjusted.allowedInd",
+          "right": "Y"
+        }
+      ]
+    },
+    "triggerPaths": [
+      "loading.loadingControlRule.extraMortality.allowedInd",
+      "loading.loadingControlRule.flatMortality.allowedInd",
+      "loading.loadingControlRule.rateAdjusted.allowedInd"
+    ]
+  },
+  {
+    "name": "R2b-loadingAllowedInd-N",
+    "actions": [
+      {
+        "type": "setField",
+        "value": "N",
+        "targetPath": ["loading", "loadingAllowedInd"]
+      }
+    ],
+    "condition": {
+      "op": "and",
+      "conditions": [
+        {
+          "op": "!=",
+          "left": "rootValues.loading.loadingControlRule.extraMortality.allowedInd",
+          "right": "Y"
+        },
+        {
+          "op": "!=",
+          "left": "rootValues.loading.loadingControlRule.flatMortality.allowedInd",
+          "right": "Y"
+        },
+        {
+          "op": "!=",
+          "left": "rootValues.loading.loadingControlRule.rateAdjusted.allowedInd",
+          "right": "Y"
+        }
+      ]
+    },
+    "triggerPaths": [
+      "loading.loadingControlRule.extraMortality.allowedInd",
+      "loading.loadingControlRule.flatMortality.allowedInd",
+      "loading.loadingControlRule.rateAdjusted.allowedInd"
+    ]
+  }
+]
